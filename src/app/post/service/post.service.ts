@@ -1,0 +1,116 @@
+import { Types } from "mongoose";
+import type { PostRepository } from "../repository/post.repository";
+import postRepository from "../repository/post.repository";
+import AppError from "../../../lib/error/error";
+
+class PostService {
+    constructor(
+        private readonly postRepository: PostRepository
+    ) {}
+
+    async createPost(content: string, userId: string) {
+        if (!content || !content.trim()) {
+            throw new AppError("Post content is required", 400);
+        }
+
+        if (!Types.ObjectId.isValid(userId)) {
+            throw new AppError("Invalid user ID", 400);
+        }
+
+        return this.postRepository.createPost({
+            userId: new Types.ObjectId(userId),
+            content: content.trim(),
+            commentsCount: 0,
+            reactionsCount: 0,
+            allowedComments: true,
+        });
+    }
+
+    async getAllPosts(userId: string) {
+        if (!Types.ObjectId.isValid(userId)) {
+            throw new AppError("Invalid user ID", 400);
+        }
+
+        return this.postRepository.findAllPosts(userId);
+    }
+
+    async getPostById(postId: string) {
+        if (!Types.ObjectId.isValid(postId)) {
+            throw new AppError("Invalid post ID", 400);
+        }
+
+        const post = await this.postRepository.findPostById(postId);
+
+        if (!post) {
+            throw new AppError("Post not found", 404);
+        }
+
+        return post;
+    }
+
+    async updatePost(
+        postId: string,
+        userId: string,
+        data: { content?: string; allowedComments?: boolean }
+    ) {
+        if (!Types.ObjectId.isValid(postId)) {
+            throw new AppError("Invalid post ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(userId)) {
+            throw new AppError("Invalid user ID", 400);
+        }
+
+        if (data.content !== undefined) {
+            if (!data.content.trim()) {
+                throw new AppError("Post content cannot be empty", 400);
+            }
+
+            data.content = data.content.trim();
+        }
+
+        if (
+            data.content === undefined &&
+            data.allowedComments === undefined
+        ) {
+            throw new AppError("No update data provided", 400);
+        }
+
+        const updatedPost = await this.postRepository.updatePost(
+            postId,
+            userId,
+            data
+        );
+
+        if (!updatedPost) {
+            throw new AppError("Post not found or you are not the owner", 404);
+        }
+
+        return updatedPost;
+    }
+
+    async deletePost(postId: string, userId: string) {
+        if (!Types.ObjectId.isValid(postId)) {
+            throw new AppError("Invalid post ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(userId)) {
+            throw new AppError("Invalid user ID", 400);
+        }
+
+        const result = await this.postRepository.deletePost(
+            postId,
+            userId
+        );
+
+        if (result.deletedCount === 0) {
+            throw new AppError("Post not found or you are not the owner", 404);
+        }
+
+        return {
+            message: "Post deleted successfully",
+        };
+    }
+}
+
+export default new PostService(postRepository);

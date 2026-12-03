@@ -1,0 +1,16 @@
+import { Router } from "express";
+import authRouter from "./app/auth/auth.route";
+import userRouter from "./app/user/user.route";
+import commentRouter from "./app/comment/comment.route";
+import postRouter from "./app/post/post.route";
+
+const router = Router();
+
+router.use("/auth", authRouter);
+router.use("/user", userRouter);
+router.use("/comment", commentRouter);
+router.use("/post", postRouter);
+
+
+export { router };
+

@@ -1,0 +1,153 @@
+import { Types } from "mongoose";
+import AppError from "../../../lib/error/error";
+import commentRepository from "../repository/comment.repositoy";
+import postRepository from "../../post/repository/post.repository";
+
+export class CommentService {
+
+    async createComment(
+        content: string,
+        postId: string,
+        authorId: string
+    ) {
+        if (!Types.ObjectId.isValid(postId)) {
+            throw new AppError("Invalid post ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(authorId)) {
+            throw new AppError("Invalid author ID", 400);
+        }
+
+        if (!content || !content.trim()) {
+            throw new AppError("Comment content is required", 400);
+        }
+
+        const post = await postRepository.findPostById(postId);
+
+        if (!post) {
+            throw new AppError("Post not found", 404);
+        }
+
+        if (!post.allowedComments) {
+            throw new AppError("Comments are disabled for this post", 403);
+        }
+
+        const comment = await commentRepository.createComment({
+            content: content.trim(),
+            author: new Types.ObjectId(authorId),
+            post: new Types.ObjectId(postId),
+        });
+
+        await postRepository.updateCommentsCount(postId, 1);
+
+        return comment;
+    }
+
+    async getPostComments(postId: string) {
+        if (!Types.ObjectId.isValid(postId)) {
+            throw new AppError("Invalid post ID", 400);
+        }
+
+        const post = await postRepository.findPostById(postId);
+
+        if (!post) {
+            throw new AppError("Post not found", 404);
+        }
+
+        return commentRepository.findPostComments(postId);
+    }
+
+    async getCommentById(commentId: string) {
+        if (!Types.ObjectId.isValid(commentId)) {
+            throw new AppError("Invalid comment ID", 400);
+        }
+
+        const comment = await commentRepository.findCommentById(commentId);
+
+        if (!comment) {
+            throw new AppError("Comment not found", 404);
+        }
+
+        return comment;
+    }
+
+    async updateComment(
+        commentId: string,
+        authorId: string,
+        content: string
+    ) {
+        if (!Types.ObjectId.isValid(commentId)) {
+            throw new AppError("Invalid comment ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(authorId)) {
+            throw new AppError("Invalid author ID", 400);
+        }
+
+        if (!content || !content.trim()) {
+            throw new AppError("Comment content is required", 400);
+        }
+
+        const comment = await commentRepository.updateComment(commentId , authorId ,{content: content.trim()});
+
+        if (!comment) {
+            const existingComment =
+                await commentRepository.findCommentById(commentId);
+
+            if (!existingComment) {
+                throw new AppError("Comment not found", 404);
+            }
+
+            throw new AppError("You are not allowed to update this comment" , 403);
+        }
+
+        return comment;
+    }
+
+    async deleteComment(commentId: string, userId: string) {
+        if (!Types.ObjectId.isValid(commentId)) {
+            throw new AppError("Invalid comment ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(userId)) {
+            throw new AppError("Invalid user ID", 400);
+        }
+
+        const comment = await commentRepository.findCommentById(commentId);
+
+        if (!comment) {
+            throw new AppError("Comment not found", 404);
+        }
+
+        const post = await postRepository.findPostById(
+            comment.post.toString()
+        );
+
+        if (!post) {
+            throw new AppError("Post not found", 404);
+        }
+
+        const isCommentOwner =
+            comment.author.toString() === userId;
+
+        const isPostOwner =
+            post.userId.toString() === userId;
+
+        if (!isCommentOwner && !isPostOwner) {
+            throw new AppError(
+                "You are not allowed to delete this comment",
+                403
+            );
+        }
+
+        await commentRepository.deleteComment(commentId);
+
+        await postRepository.updateCommentsCount(comment.post.toString() , -1);
+
+        return {
+            message: "Comment deleted successfully",
+        };
+    }
+}
+
+export default new CommentService();
