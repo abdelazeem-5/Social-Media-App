@@ -1,16 +1,16 @@
-import { MailProvider } from "./mail.interface";
+import { INotificationProvider } from "./notification.interface";
 import { createTransport, Transporter } from "nodemailer";
 
 interface INodemailerConfig {
     host: string;
     port: number;
     user: string;
-    pass: string;
+    password: string;
     fromEmail: string;
     fromName: string;
 }
 
-export class NodemailerProvider implements MailProvider {
+export class NodemailerProvider implements INotificationProvider {
     private client: Transporter;
     private readonly fromEmail: string;
     private readonly fromName: string;
@@ -22,7 +22,7 @@ export class NodemailerProvider implements MailProvider {
             secure: false,
             auth: {
                 user: config.user,
-                pass: config.pass,
+                pass: config.password,
             },
         });
 
@@ -30,15 +30,15 @@ export class NodemailerProvider implements MailProvider {
         this.fromName = config.fromName;
     }
 
-    async send(email: string, subject: string, html: string): Promise<void> {
+    async send(to: string, title: string, body: string): Promise<void> {
         await this.client.sendMail({
             from: {
                 name: this.fromName,
                 address: this.fromEmail
             },
-            to: email,
-            subject,
-            html
+            to: to,
+            subject: title,
+            html: body
         });
     }
 }

@@ -12,8 +12,8 @@ const schema = z.object({
     JWT_ACCESS_SECRET: z.string().trim().min(1),
     JWT_REFRESH_SECRET: z.string().trim().min(1),
 
-    EMAIL_USER: z.string().trim().toLowerCase().email(),
-    EMAIL_PASS: z.string().min(1),
+    EMAIL_HOST: z.string().trim().min(1),
+    EMAIL_PORT: z.coerce.number().int().positive(),
 
     GOOGLE_CLIENT_ID: z.string().trim().min(1),
 
@@ -52,8 +52,12 @@ export const env = {
     },
 
     nodemailer: {
-        user: parsed.EMAIL_USER,
-        password: parsed.EMAIL_PASS,
+        host: parsed.EMAIL_HOST,
+        port: parsed.EMAIL_PORT,
+        user: parsed.MAILJET_API_KEY,
+        password: parsed.MAILJET_API_SECRET,
+        fromEmail: parsed.MAILJET_FROM_EMAIL,
+        fromName: parsed.MAILJET_FROM_NAME,
     },
 
     jwt: {

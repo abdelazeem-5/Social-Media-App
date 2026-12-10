@@ -1,8 +1,18 @@
 import { Request, Response, NextFunction } from "express";
-import postService from "../service/post.service";
 import AppError from "../../../lib/error/error";
+import { inject, injectable } from "tsyringe";
+import { PostService } from "../service/post.service";
+import { TOKENS } from "../../../lib/di/tokens";
 
-class PostController {
+@injectable()
+export class PostController {
+    constructor(@inject(TOKENS.PostService) private readonly postService: PostService) {
+        this.createPost = this.createPost.bind(this);
+        this.getAllPosts = this.getAllPosts.bind(this);
+        this.getPostById = this.getPostById.bind(this);
+        this.updatePost = this.updatePost.bind(this);
+        this.deletePost = this.deletePost.bind(this);
+    }
 
     async createPost(req: Request, res: Response, next: NextFunction) {
         try {
@@ -13,8 +23,7 @@ class PostController {
             }
 
             const userId = req.user.sub;
-
-            const post = await postService.createPost(content, userId);
+            const post = await this.postService.createPost(content, userId);
 
             res.status(201).json({
                 success: true,
@@ -33,8 +42,7 @@ class PostController {
             }
 
             const userId = req.user.sub;
-
-            const posts = await postService.getAllPosts(userId);
+            const posts = await this.postService.getAllPosts(userId);
 
             res.status(200).json({
                 success: true,
@@ -48,14 +56,13 @@ class PostController {
 
     async getPostById(req: Request, res: Response, next: NextFunction) {
         try {
-
             const id = req.params.id;
 
             if (typeof id !== "string") {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const post = await postService.getPostById(id);
+            const post = await this.postService.getPostById(id);
 
             res.status(200).json({
                 success: true,
@@ -80,11 +87,7 @@ class PostController {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const post = await postService.updatePost(
-                id,
-                req.user.sub,
-                { content, allowedComments }
-            );
+            const post = await this.postService.updatePost(id, req.user.sub, { content, allowedComments });
 
             res.status(200).json({
                 success: true,
@@ -108,10 +111,7 @@ class PostController {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const result = await postService.deletePost(
-                id,
-                req.user.sub
-            );
+            const result = await this.postService.deletePost(id, req.user.sub);
 
             res.status(200).json({
                 success: true,
@@ -122,5 +122,3 @@ class PostController {
         }
     }
 }
-
-export default new PostController();

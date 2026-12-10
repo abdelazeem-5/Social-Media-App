@@ -7,10 +7,13 @@ export interface ICacheProvider {
 
     ttl(key: string): Promise<number>;
 
-    rotate(
-        key: string,
-        currentValue: string,
-        newValue: string,
-        ttl: number
-    ): Promise<boolean>;
+    rotate(key: string, currentValue: string, newValue: string, ttl: number): Promise<boolean>;
+
+    sAdd(key: string, value: string): Promise<number>;
+
+    sRem(key: string, value: string): Promise<number>;
+
+    sMembers(key: string): Promise<string[]>;
+
+    sIsMember(key: string, value: string): Promise<boolean>;
 }

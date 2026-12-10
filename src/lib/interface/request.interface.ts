@@ -1,18 +1,7 @@
-// declare module 'express-serve-static-core' 
-// {
-//     interface Request {
-//         user?: { sub: string, email: string, role: string }
-//     }
-// }
+import { Types } from "mongoose";
 
-// declare module "express-serve-static-core" {
-//     interface Request {
-//         user?: {
-//             sub: string;
-//             email: string;
-//             userName: string;
-//         };
-//     }
-// }
-
-export {};
+export interface IFriendRequest {
+    senderId: string | Types.ObjectId;
+    receiverId: string | Types.ObjectId;
+    createdAt?: Date;
+}

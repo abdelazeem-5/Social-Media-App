@@ -1,11 +1,15 @@
-
 import { Request, Response, NextFunction } from "express";
-
-import authServiceInstance from "../service/auth.service";
+import { inject, injectable } from "tsyringe";
+import { TOKENS } from "../../../lib/di/tokens";
+import { AuthService } from "../service/auth.service";
 import { setCookies } from "../utils";
 
-class AuthController {
-    private readonly authService = authServiceInstance;
+@injectable()
+export class AuthController {
+    constructor(
+        @inject(TOKENS.AuthService)
+        private readonly authService: AuthService
+    ) {}
 
     register = async (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -14,7 +18,7 @@ class AuthController {
             res.status(201).json({
                 message: "User created successfully",
                 success: true,
-                data: user
+                data: user,
             });
         } catch (error) {
             next(error);
@@ -31,7 +35,7 @@ class AuthController {
             res.status(200).json({
                 message: "Login successful",
                 success: true,
-                data: user
+                data: user,
             });
         } catch (error) {
             next(error);
@@ -48,7 +52,7 @@ class AuthController {
             res.status(200).json({
                 message: "Google login successful",
                 success: true,
-                data: user
+                data: user,
             });
         } catch (error) {
             next(error);
@@ -61,7 +65,7 @@ class AuthController {
 
             res.status(200).json({
                 message: "OTP sent successfully",
-                success: true
+                success: true,
             });
         } catch (error) {
             next(error);
@@ -74,7 +78,7 @@ class AuthController {
 
             res.status(200).json({
                 message: "Account verified successfully",
-                success: true
+                success: true,
             });
         } catch (error) {
             next(error);
@@ -87,7 +91,7 @@ class AuthController {
 
             res.status(200).json({
                 message: "Password reset instructions sent successfully",
-                success: true
+                success: true,
             });
         } catch (error) {
             next(error);
@@ -102,7 +106,7 @@ class AuthController {
 
             res.status(200).json({
                 message: "Password reset successfully",
-                success: true
+                success: true,
             });
         } catch (error) {
             next(error);
@@ -116,7 +120,7 @@ class AuthController {
             if (!refreshToken) {
                 res.status(401).json({
                     message: "Refresh token is required",
-                    success: false
+                    success: false,
                 });
                 return;
             }
@@ -127,12 +131,13 @@ class AuthController {
 
             res.status(200).json({
                 message: "Token refreshed successfully",
-                success: true
+                success: true,
             });
         } catch (error) {
             next(error);
         }
     };
+
 
     logout = async (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -144,24 +149,22 @@ class AuthController {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
                 sameSite: "strict",
-                path: "/"
+                path: "/",
             });
 
             res.clearCookie("refresh_token", {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
                 sameSite: "strict",
-                path: "/api/auth/refresh-token"
+                path: "/api/auth/refresh-token",
             });
 
             res.status(200).json({
                 message: "Logged out successfully",
-                success: true
+                success: true,
             });
         } catch (error) {
             next(error);
         }
     };
 }
-
-export default new AuthController();

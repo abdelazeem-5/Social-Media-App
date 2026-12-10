@@ -1,13 +1,21 @@
 import { Router } from "express";
 import { authGuard } from "../../lib/auth/guard";
-import postController from "./controller/post.controller";
+import { container } from "../../lib/di/container";
+import { TOKENS } from "../../lib/di/tokens";
+import { PostController } from "./controller/post.controller";
+import { validate } from "../../lib/validation/validation";
+import {createPostSchema , updatePostSchema} from "./validation/post.validation";
 
 const router = Router();
 
-router.post("/", authGuard, postController.createPost);
-router.get("/", authGuard, postController.getAllPosts);
-router.get("/:id", authGuard, postController.getPostById);
-router.patch("/:id", authGuard, postController.updatePost);
-router.delete("/:id", authGuard, postController.deletePost);
+const postController = container.resolve<PostController>(TOKENS.PostController);
+
+router.use(authGuard);
+
+router.post("/", validate(createPostSchema), postController.createPost);
+router.get("/", postController.getAllPosts);
+router.get("/:id", postController.getPostById);
+router.patch("/:id", validate(updatePostSchema), postController.updatePost);
+router.delete("/:id", postController.deletePost);
 
 export default router;

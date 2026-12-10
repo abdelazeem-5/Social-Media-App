@@ -1,7 +1,9 @@
 import { IUser } from "../../../lib/interface/user.interface";
 import {AbstractRepository} from "../../../lib/db/abstract.repository";
 import { UserModel} from "../model/user.model";
+import { injectable } from "tsyringe";
 
+@injectable()
 
 export class UserRepository extends AbstractRepository<IUser> {
 

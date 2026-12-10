@@ -1,12 +1,13 @@
 import { Types } from "mongoose";
-import type { PostRepository } from "../repository/post.repository";
-import postRepository from "../repository/post.repository";
+import { PostRepository } from "../repository/post.repository";
 import AppError from "../../../lib/error/error";
+import { inject, injectable } from "tsyringe";
+import { TOKENS } from "../../../lib/di/tokens";
 
-class PostService {
-    constructor(
-        private readonly postRepository: PostRepository
-    ) {}
+
+@injectable()
+export class PostService {
+    constructor(@inject(TOKENS.PostRepository) private readonly postRepository: PostRepository) {}
 
     async createPost(content: string, userId: string) {
         if (!content || !content.trim()) {
@@ -112,5 +113,3 @@ class PostService {
         };
     }
 }
-
-export default new PostService(postRepository);

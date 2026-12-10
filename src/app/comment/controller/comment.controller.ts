@@ -1,8 +1,18 @@
 import { Request, Response, NextFunction } from "express";
-import commentService from "../service/comment.service";
 import AppError from "../../../lib/error/error";
+import { inject, injectable } from "tsyringe";
+import { CommentService } from "../service/comment.service";
+import { TOKENS } from "../../../lib/di/tokens";
 
-class CommentController {
+@injectable()
+export class CommentController {
+    constructor(@inject(TOKENS.CommentService) private readonly commentService: CommentService) {
+        this.createComment = this.createComment.bind(this);
+        this.getPostComments = this.getPostComments.bind(this);
+        this.getCommentById = this.getCommentById.bind(this);
+        this.updateComment = this.updateComment.bind(this);
+        this.deleteComment = this.deleteComment.bind(this);
+    }
 
     async createComment(req: Request, res: Response, next: NextFunction) {
         try {
@@ -17,7 +27,7 @@ class CommentController {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const comment = await commentService.createComment(content, postId, req.user.sub);
+            const comment = await this.commentService.createComment(content, postId, req.user.sub);
 
             res.status(201).json({
                 success: true,
@@ -37,7 +47,7 @@ class CommentController {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const comments = await commentService.getPostComments(postId);
+            const comments = await this.commentService.getPostComments(postId);
 
             res.status(200).json({
                 success: true,
@@ -57,7 +67,7 @@ class CommentController {
                 throw new AppError("Invalid comment ID", 400);
             }
 
-            const comment = await commentService.getCommentById(id);
+            const comment = await this.commentService.getCommentById(id);
 
             res.status(200).json({
                 success: true,
@@ -82,7 +92,7 @@ class CommentController {
                 throw new AppError("Invalid comment ID", 400);
             }
 
-            const comment = await commentService.updateComment(id, req.user.sub, content);
+            const comment = await this.commentService.updateComment(id, req.user.sub, content);
 
             res.status(200).json({
                 success: true,
@@ -106,7 +116,7 @@ class CommentController {
                 throw new AppError("Invalid comment ID", 400);
             }
 
-            const result = await commentService.deleteComment(id, req.user.sub);
+            const result = await this.commentService.deleteComment(id, req.user.sub);
 
             res.status(200).json({
                 success: true,
@@ -117,5 +127,3 @@ class CommentController {
         }
     }
 }
-
-export default new CommentController();

@@ -1,5 +1,9 @@
 import { RequestHandler } from "express";
-import { cacheProvider } from "./init";
+import { container } from "../di/container";
+import { TOKENS } from "../di/tokens";
+import { ICacheProvider } from "../../pkg/cache/cache.interface";
+
+const cacheProvider = container.resolve<ICacheProvider>(TOKENS.cacheProvider);
 
 const withCache = (ttl = 3600): RequestHandler => {
     return async (req, res, next) => {

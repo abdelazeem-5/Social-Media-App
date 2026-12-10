@@ -1,3 +1,8 @@
 node_modules/
 .env
 uploads/
+
+# Firebase Service Account
+src/lib/config/social-media-app-52f97-firebase-adminsdk-fbsvc-63420414f1.json
+
+.idea/

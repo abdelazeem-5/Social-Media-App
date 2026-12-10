@@ -1,5 +1,7 @@
 import { Router } from "express";
-import authController from "./controller/auth.controller";
+import { container } from "../../lib/di/container";
+import { TOKENS } from "../../lib/di/tokens";
+import { AuthController } from "./controller/auth.controller";
 import { validate } from "../../lib/validation/validate.middleware";
 
 import {
@@ -13,6 +15,8 @@ import {
 } from "./dto/schema";
 
 const authRouter = Router();
+
+const authController = container.resolve<AuthController>(TOKENS.AuthController);
 
 authRouter.post("/register", validate(registerSchema), authController.register);
 authRouter.post("/login", validate(loginSchema), authController.login);

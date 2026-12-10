@@ -19,14 +19,12 @@ export class RedisCacheProvider implements ICacheProvider {
             maxLoadingRetryTime: 3
         });
 
-        this.client.on("error", (err: Error): void =>
-            console.log("redis server error:", err.message)
-        );
+    this.client.on("error", (err: Error): void => 
+        console.log("redis server error:", err.message));
 
-        this.client.connect()
-            .catch((err: Error): void =>
-                console.log("fail to connect to redis", err.message)
-            );
+    this.client.connect().catch((err: Error): void => 
+        console.log("fail to connect to redis", err.message));
+
     }
 
     async set(key: string, value: string, ttl: number): Promise<"OK"> {
@@ -43,6 +41,23 @@ export class RedisCacheProvider implements ICacheProvider {
 
     async ttl(key: string): Promise<number> {
         return this.client.ttl(key);
+    }
+
+    async sAdd(key: string, value: string): Promise<number> {
+        return this.client.sadd(key, value);
+    }
+
+    async sRem(key: string, value: string): Promise<number> {
+        return this.client.srem(key, value);
+    }
+
+    async sMembers(key: string): Promise<string[]> {
+        return this.client.smembers(key);
+    }
+
+    async sIsMember(key: string, value: string): Promise<boolean> {
+        const result = await this.client.sismember(key, value);
+        return result === 1;
     }
 
     async rotate(
@@ -62,14 +77,7 @@ export class RedisCacheProvider implements ICacheProvider {
             return 0
         `;
 
-        const result = await this.client.eval(
-            script,
-            1,
-            key,
-            currentValue,
-            newValue,
-            ttl
-        );
+    const result = await this.client.eval(script, 1, key, currentValue, newValue, ttl);
 
         return result === 1;
     }

@@ -9,6 +9,7 @@ export interface IUser {
     isVerified: boolean;
     isDeleted: boolean;
     profilePicturePath?: string;
+    FCMTokens?: string[];
 }
 
 export interface ILocalUser extends IUser {

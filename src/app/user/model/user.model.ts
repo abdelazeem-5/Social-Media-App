@@ -63,6 +63,10 @@ const schema = new Schema<IUser>({
         default: null,
     },
 
+    FCMTokens: {
+        type: [String],
+        default: [],
+    }
 });
 
 export const UserModel = model<IUser>("User", schema);

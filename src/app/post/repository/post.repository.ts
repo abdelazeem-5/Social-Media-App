@@ -1,9 +1,11 @@
-
 import { Types } from "mongoose";
 
 import { AbstractRepository } from "../../../lib/db/abstract.repository";
 import { IPost } from "../../../lib/interface/post.interface";
 import { PostModel } from "../model/post.model";
+import { injectable } from "tsyringe";
+
+@injectable()
 
 export class PostRepository extends AbstractRepository<IPost> {
     constructor() {
@@ -65,4 +67,3 @@ export class PostRepository extends AbstractRepository<IPost> {
     }
 }
 
-export default new PostRepository();

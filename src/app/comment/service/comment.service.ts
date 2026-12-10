@@ -1,15 +1,16 @@
 import { Types } from "mongoose";
 import AppError from "../../../lib/error/error";
-import commentRepository from "../repository/comment.repositoy";
-import postRepository from "../../post/repository/post.repository";
+import { inject, injectable } from "tsyringe";
+import { TOKENS } from "../../../lib/di/tokens";
+import { CommentRepository } from "../repository/comment.repositoy";
+import { PostRepository } from "../../post/repository/post.repository";
 
+@injectable()
 export class CommentService {
+    constructor(@inject(TOKENS.CommentRepository) private readonly commentRepository: CommentRepository,
+    @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository) {}
 
-    async createComment(
-        content: string,
-        postId: string,
-        authorId: string
-    ) {
+    async createComment(content: string, postId: string, authorId: string) {
         if (!Types.ObjectId.isValid(postId)) {
             throw new AppError("Invalid post ID", 400);
         }
@@ -22,7 +23,7 @@ export class CommentService {
             throw new AppError("Comment content is required", 400);
         }
 
-        const post = await postRepository.findPostById(postId);
+        const post = await this.postRepository.findPostById(postId);
 
         if (!post) {
             throw new AppError("Post not found", 404);
@@ -32,13 +33,13 @@ export class CommentService {
             throw new AppError("Comments are disabled for this post", 403);
         }
 
-        const comment = await commentRepository.createComment({
+        const comment = await this.commentRepository.createComment({
             content: content.trim(),
             author: new Types.ObjectId(authorId),
             post: new Types.ObjectId(postId),
         });
 
-        await postRepository.updateCommentsCount(postId, 1);
+        await this.postRepository.updateCommentsCount(postId, 1);
 
         return comment;
     }
@@ -48,13 +49,13 @@ export class CommentService {
             throw new AppError("Invalid post ID", 400);
         }
 
-        const post = await postRepository.findPostById(postId);
+        const post = await this.postRepository.findPostById(postId);
 
         if (!post) {
             throw new AppError("Post not found", 404);
         }
 
-        return commentRepository.findPostComments(postId);
+        return this.commentRepository.findPostComments(postId);
     }
 
     async getCommentById(commentId: string) {
@@ -62,7 +63,7 @@ export class CommentService {
             throw new AppError("Invalid comment ID", 400);
         }
 
-        const comment = await commentRepository.findCommentById(commentId);
+        const comment = await this.commentRepository.findCommentById(commentId);
 
         if (!comment) {
             throw new AppError("Comment not found", 404);
@@ -71,11 +72,7 @@ export class CommentService {
         return comment;
     }
 
-    async updateComment(
-        commentId: string,
-        authorId: string,
-        content: string
-    ) {
+    async updateComment(commentId: string, authorId: string, content: string) {
         if (!Types.ObjectId.isValid(commentId)) {
             throw new AppError("Invalid comment ID", 400);
         }
@@ -88,17 +85,16 @@ export class CommentService {
             throw new AppError("Comment content is required", 400);
         }
 
-        const comment = await commentRepository.updateComment(commentId , authorId ,{content: content.trim()});
+        const comment = await this.commentRepository.updateComment(commentId, authorId, { content: content.trim() });
 
         if (!comment) {
-            const existingComment =
-                await commentRepository.findCommentById(commentId);
+            const existingComment = await this.commentRepository.findCommentById(commentId);
 
             if (!existingComment) {
                 throw new AppError("Comment not found", 404);
             }
 
-            throw new AppError("You are not allowed to update this comment" , 403);
+            throw new AppError("You are not allowed to update this comment", 403);
         }
 
         return comment;
@@ -113,41 +109,30 @@ export class CommentService {
             throw new AppError("Invalid user ID", 400);
         }
 
-        const comment = await commentRepository.findCommentById(commentId);
+        const comment = await this.commentRepository.findCommentById(commentId);
 
         if (!comment) {
             throw new AppError("Comment not found", 404);
         }
 
-        const post = await postRepository.findPostById(
-            comment.post.toString()
-        );
+        const post = await this.postRepository.findPostById(comment.post.toString());
 
         if (!post) {
             throw new AppError("Post not found", 404);
         }
 
-        const isCommentOwner =
-            comment.author.toString() === userId;
-
-        const isPostOwner =
-            post.userId.toString() === userId;
+        const isCommentOwner = comment.author.toString() === userId;
+        const isPostOwner = post.userId.toString() === userId;
 
         if (!isCommentOwner && !isPostOwner) {
-            throw new AppError(
-                "You are not allowed to delete this comment",
-                403
-            );
+            throw new AppError("You are not allowed to delete this comment", 403);
         }
 
-        await commentRepository.deleteComment(commentId);
-
-        await postRepository.updateCommentsCount(comment.post.toString() , -1);
+        await this.commentRepository.deleteComment(commentId);
+        await this.postRepository.updateCommentsCount(comment.post.toString(), -1);
 
         return {
             message: "Comment deleted successfully",
         };
     }
 }
-
-export default new CommentService();

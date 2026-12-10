@@ -6,7 +6,9 @@
         "module": "nodenext",
         "target": "esnext",
         "strict": true,
-        "noEmitOnError": true
+        "noEmitOnError": true,
+        "experimentalDecorators": true,
+        "emitDecoratorMetadata": true
     },
     "include": ["src"]
 }

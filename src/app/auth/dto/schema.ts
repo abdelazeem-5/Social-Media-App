@@ -11,6 +11,7 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
     email: z.string().trim().toLowerCase().email(),
     password: z.string().min(1),
+    fcmToken: z.string().min(1).optional(),
 });
 
 export const sendOtpSchema = z.object({
