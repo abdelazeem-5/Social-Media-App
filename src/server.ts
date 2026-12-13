@@ -1,14 +1,19 @@
 import http from "http";
 import mongoose from "mongoose";
+import { Server } from "socket.io";
 import { createApp } from "./app";
 import { env } from "./lib/config/env";
 import { logger } from "./pkg/logger/logger";
 import connectDB from "./lib/db/mongoose";
+import {initSocket} from "./lib/socket-io/socket"
 
 const app = createApp();
 const server = http.createServer(app);
 
-async function startServer(): Promise<void> {
+initSocket(server);
+
+
+async function startServer() {
     try {
         await connectDB();
 
@@ -23,7 +28,7 @@ async function startServer(): Promise<void> {
     }
 }
 
-async function shutdown(): Promise<void> {
+async function shutdown() {
     logger.info("Shutdown requested");
 
     server.close(async () => {

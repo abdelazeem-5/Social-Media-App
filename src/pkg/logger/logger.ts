@@ -1,31 +1,32 @@
+
 interface LogMetadata {
     [key: string]: unknown;
 }
 
-type LogLevel = "error" | "debug" | "info";
+type LogLevel = "error" | "debug" | "info" | "disconnect";
 
 class Logger {
     private static instance: Logger;
 
-    private constructor() {
-        if (Logger.instance) {
-            return Logger.instance;
-        }
-    }
+    private constructor() {}
 
     log(
         level: LogLevel,
         message: string,
         metaData: LogMetadata = {}
     ): void {
-        const messageObj = {
-            level,
-            message,
-            timestamp: Date.now(),
-            ...metaData
-        };
+        const metadata = Object.entries(metaData)
+            .map(([key, value]) => `${key}: ${value}`)
+            .join("  |  ");
 
-        console.log(JSON.stringify(messageObj));
+        const icon =
+            level === "error" ? "❌" :
+            level === "disconnect" ? "⚠️" :
+            "✅";
+
+        console.log(
+            `${icon} ${message}${metadata ? `  |  ${metadata}` : ""}`
+        );
     }
 
     error(message: string, metaData: LogMetadata = {}): void {
@@ -38,6 +39,10 @@ class Logger {
 
     info(message: string, metaData: LogMetadata = {}): void {
         this.log("info", message, metaData);
+    }
+
+    disconnect(message: string, metaData: LogMetadata = {}): void {
+        this.log("disconnect", message, metaData);
     }
 
     static getInstance(): Logger {

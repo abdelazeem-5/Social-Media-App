@@ -3,15 +3,18 @@ import { PostRepository } from "../repository/post.repository";
 import AppError from "../../../lib/error/error";
 import { inject, injectable } from "tsyringe";
 import { TOKENS } from "../../../lib/di/tokens";
+import { createPostSchema } from "../validation/post.validation";
 
 
 @injectable()
 export class PostService {
     constructor(@inject(TOKENS.PostRepository) private readonly postRepository: PostRepository) {}
 
-    async createPost(content: string, userId: string) {
-        if (!content || !content.trim()) {
-            throw new AppError("Post content is required", 400);
+    async createPost(content: string, userId: string, allowedComments = true) {
+        const validation = createPostSchema.safeParse({ content, allowedComments });
+
+        if (!validation.success) {
+            throw new AppError(validation.error.issues[0]?.message ?? "Invalid post data", 400);
         }
 
         if (!Types.ObjectId.isValid(userId)) {
@@ -20,10 +23,10 @@ export class PostService {
 
         return this.postRepository.createPost({
             userId: new Types.ObjectId(userId),
-            content: content.trim(),
+            content: validation.data.content,
             commentsCount: 0,
             reactionsCount: 0,
-            allowedComments: true,
+            allowedComments: validation.data.allowedComments ?? true,
         });
     }
 

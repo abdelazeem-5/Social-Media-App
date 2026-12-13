@@ -11,7 +11,8 @@ export function createApp(): Express {
     const app: Express = express();
 
     app.use(cors({
-        origin: "http://127.0.0.1:5500",
+        origin: "http://localhost:5500",
+        credentials: true,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
         allowedHeaders: ["Content-Type", "Authorization"],
     }));
