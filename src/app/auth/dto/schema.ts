@@ -14,6 +14,19 @@ export const loginSchema = z.object({
     fcmToken: z.string().min(1).optional(),
 });
 
+export const verifyLoginOtpSchema = z.object({
+    challengeId: z.string().uuid(),
+    otp: z.string().regex(/^\d{6}$/, "OTP must be 6 digits"),
+});
+
+export const loginChallengeStateSchema = z.object({
+    userId: z.string().min(1),
+    email: z.string().email(),
+    otp: z.string().regex(/^\d{6}$/),
+    attempts: z.number().int().nonnegative(),
+    fcmToken: z.string().min(1).optional(),
+});
+
 export const sendOtpSchema = z.object({
     email: z.string().trim().toLowerCase().email(),
 });

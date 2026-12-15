@@ -9,6 +9,7 @@ interface IRedisConfig {
 
 export class RedisCacheProvider implements ICacheProvider {
     private client: Redis;
+    private readonly connectionPromise: Promise<void>;
 
     constructor(config: IRedisConfig) {
         this.client = new Redis({
@@ -22,9 +23,21 @@ export class RedisCacheProvider implements ICacheProvider {
     this.client.on("error", (err: Error): void => 
         console.log("redis server error:", err.message));
 
-    this.client.connect().catch((err: Error): void => 
-        console.log("fail to connect to redis", err.message));
+    this.connectionPromise = this.client.connect().then(() => undefined);
 
+    }
+
+    async waitUntilReady(): Promise<void> {
+        await this.connectionPromise;
+    }
+
+    async close(): Promise<void> {
+        if (this.client.status === "ready") {
+            await this.client.quit();
+            return;
+        }
+
+        this.client.disconnect();
     }
 
     async set(key: string, value: string, ttl: number): Promise<"OK"> {

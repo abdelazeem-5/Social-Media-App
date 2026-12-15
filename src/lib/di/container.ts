@@ -18,6 +18,10 @@ import {mailjetProvider , nodemailerProvider , firebaseProvider} from "../notifi
 import { BlockedListRepository } from "../../app/user/repository/block-list.repository";
 import { FriendListRepository } from "../../app/user/repository/friend-list.repository";
 import { FriendRequestRepository } from "../../app/user/repository/friend-requests.repository";
+import { MessageRepository } from "../../app/message/repository/message.repository";
+import { GroupRepository } from "../../app/user/repository/group.repository";
+import { MessageService } from "../../app/message/service/message.service";
+import { MessageController } from "../../app/message/controller/message.controller";
 
 
 // Repositories
@@ -27,18 +31,22 @@ container.registerSingleton(TOKENS.CommentRepository, CommentRepository);
 container.registerSingleton(TOKENS.BlockedListRepository, BlockedListRepository);
 container.registerSingleton(TOKENS.FriendListRepository, FriendListRepository);
 container.registerSingleton(TOKENS.FriendRequestRepository, FriendRequestRepository);
+container.registerSingleton(TOKENS.MessageRepository, MessageRepository);
+container.registerSingleton(TOKENS.GroupRepository, GroupRepository);
 
 // Services
 container.registerSingleton(TOKENS.AuthService, AuthService);
 container.registerSingleton(TOKENS.UserService, UserService);
 container.registerSingleton(TOKENS.PostService, PostService);
 container.registerSingleton(TOKENS.CommentService, CommentService);
+container.registerSingleton(TOKENS.MessageService, MessageService);
 
 // Controllers
 container.registerSingleton(TOKENS.AuthController, AuthController);
 container.registerSingleton(TOKENS.UserController, UserController);
 container.registerSingleton(TOKENS.PostController, PostController);
 container.registerSingleton(TOKENS.CommentController, CommentController);
+container.registerSingleton(TOKENS.MessageController, MessageController);
 
 // Providers
 container.registerInstance(TOKENS.CloudProvider, s3CloudProvider);

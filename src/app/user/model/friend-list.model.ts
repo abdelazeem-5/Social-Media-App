@@ -8,7 +8,13 @@ const schema = new Schema<IFriendList>(
     },
     {
         timestamps: {createdAt: true,},
+        autoIndex: false,
     }
+);
+
+schema.index(
+    { userId: 1, friendId: 1 },
+    { unique: true, name: "uniq_friend_list_directed_pair" }
 );
 
 export const FriendList = model<IFriendList>('FriendList', schema);

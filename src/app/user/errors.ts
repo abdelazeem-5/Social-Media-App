@@ -6,8 +6,6 @@ const userAlreadyVerified = new AppError("User already verified", 400);
 const userNotVerified = new AppError("User not verified", 400);
 
 
-
-
 export{
     userAlreadyExists,
     userNotExist,

@@ -6,12 +6,14 @@ import { router } from "./route";
 import { globalErrorHandler, invalidRouter } from "./lib/error/error.handler";
 import { correlationId } from "./pkg/correlation/correlation-id";
 import { firebaseProvider } from "./lib/notification/init";
+import { logger } from "./pkg/logger/logger";
+import { COOKIE_AUTH_ALLOWED_ORIGINS } from "./lib/auth/guard";
 
 export function createApp(): Express {
     const app: Express = express();
 
     app.use(cors({
-        origin: "http://localhost:5500",
+        origin: [...COOKIE_AUTH_ALLOWED_ORIGINS],
         credentials: true,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
         allowedHeaders: ["Content-Type", "Authorization"],
@@ -36,11 +38,13 @@ export function createApp(): Express {
             });
 
         } catch (error) {
-            console.error("FCM ERROR:", error);
+            logger.error("FCM test notification failed", {
+                errorName: error instanceof Error ? error.name : "UnknownError",
+            });
 
             res.status(500).json({
                 success: false,
-                message: error instanceof Error ? error.message : "Unknown error"
+                message: "Notification could not be sent"
             });
         }
     });

@@ -16,14 +16,14 @@ export class PostController {
 
     async createPost(req: Request, res: Response, next: NextFunction) {
         try {
-            const { content } = req.body;
+            const { content, allowedComments } = req.body;
 
             if (!req.user) {
                 throw new AppError("Unauthorized", 401);
             }
 
             const userId = req.user.sub;
-            const post = await this.postService.createPost(content, userId);
+            const post = await this.postService.createPost(content, userId, allowedComments);
 
             res.status(201).json({
                 success: true,

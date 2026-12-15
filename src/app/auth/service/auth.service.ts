@@ -1,7 +1,8 @@
 import { inject, injectable } from "tsyringe";
 import jwt from "jsonwebtoken";
 import { UserRepository } from "../../user/repository/user.repository";
-import { RegisterDto, LoginDto, SendOtpDto, VerifyAccountDto, ForgetPasswordDto } from "../dto/dto";
+import { RegisterDto, LoginDto, SendOtpDto, VerifyAccountDto, ForgetPasswordDto, VerifyLoginOtpDto } from "../dto/dto";
+import { loginChallengeStateSchema } from "../dto/schema";
 import { generateOTP } from "../../../lib/utils/otp";
 import { hashPassword, comparePassword, generateAccessToken, generateRefreshToken, generateSessionId, generateTokenId } from "../utils";
 import { cacheProvider } from "../../../lib/cache/init";
@@ -15,15 +16,18 @@ import { TOKENS } from "../../../lib/di/tokens";
 import { FirebaseProvider } from "../../../pkg/notification/firebase";
 
 const OTP_EXPIRATION = toSeconds({ time: 3, unit: "minutes" });
+const LOGIN_CHALLENGE_EXPIRATION = toSeconds({ time: 5, unit: "minutes" });
 const SESSION_EXPIRATION = toSeconds({ time: 7, unit: "days" });
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOGIN_ATTEMPTS_EXPIRATION = toSeconds({ time: 3, unit: "minutes" });
+const MAX_LOGIN_CHALLENGE_ATTEMPTS = 5;
 
 @injectable()
 export class AuthService {
     private sendOtpKey: string = "auth:otp:";
     private sessionKey: string = "auth:session:";
     private loginAttemptsKey: string = "auth:login-attempts:";
+    private loginChallengeKey: string = "auth:login-challenge:";
 
     constructor(
         @inject(TOKENS.UserRepository)private readonly userRepository: UserRepository,
@@ -88,7 +92,7 @@ export class AuthService {
 
         const user = await this.userRepository.findByEmail(email);
 
-        if (!user || user.isDeleted || !user.password) {
+        if (!user || user.isDeleted || !user.password || !user.isVerified) {
             const attempts = Number(cachedAttempt ?? MAX_LOGIN_ATTEMPTS);
             const ttlRemaining = await cacheProvider.ttl(attemptsKey);
             const ttl = ttlRemaining > 0 ? ttlRemaining : LOGIN_ATTEMPTS_EXPIRATION;
@@ -101,10 +105,6 @@ export class AuthService {
             }
 
             throw new AppError("Invalid email or password", 401);
-        }
-
-        if (!user.isVerified) {
-            throw new AppError("Account is not verified", 403);
         }
 
         const isMatch = await comparePassword(loginDto.password, user.password);
@@ -126,56 +126,199 @@ export class AuthService {
 
         await cacheProvider.del(attemptsKey);
 
-        if (loginDto.fcmToken && !user.FCMTokens?.includes(loginDto.fcmToken)) {
-            await this.userRepository.update(
-                { email },
-                {
-                    FCMTokens: [...(user.FCMTokens ?? []), loginDto.fcmToken]
-                },
-                { new: true }
-            );
-        }
-
-        if (loginDto.fcmToken) {
-            await this.firebaseProvider.send(
-                loginDto.fcmToken,
-                "social-app",
-                "welcome back"
-            );
-        }
-
-        const tokens = await this.generateTokens({
+        return this.createLoginChallenge({
             id: user._id.toString(),
-            email: user.email,
-            userName: user.userName
-        });
-
-        return {
-            user: {
-                id: user._id.toString(),
-                userName: user.userName,
-                email: user.email,
-                provider: user.provider,
-                isVerified: user.isVerified
-            },
-            ...tokens
-        };
+            email: user.email
+        }, loginDto.fcmToken);
     };
 
-    // sendOtp = async (sendOtpDto: SendOtpDto) => {
-    //     const email = sendOtpDto.email.trim().toLowerCase();
-    //     const user = await this.userRepository.findByEmail(email);
+    private createLoginChallenge = async (
+        user: { id: string; email: string },
+        fcmToken?: string
+    ) => {
+        const challengeId = generateTokenId();
+        const otp = generateOTP();
+        const key = `${this.loginChallengeKey}${challengeId}`;
+        const challenge = {
+            userId: user.id,
+            email: user.email,
+            otp,
+            attempts: 0,
+            ...(fcmToken ? { fcmToken } : {})
+        };
 
-    //     if (!user || user.isDeleted) throw new AppError("User does not exist", 404);
-    //     if (user.isVerified) throw new AppError("Account already verified", 409);
+        await cacheProvider.set(key, JSON.stringify(challenge), LOGIN_CHALLENGE_EXPIRATION);
 
-    //     const code = generateOTP();
+        try {
+            await this.mailProvider.send(
+                user.email,
+                "Social Media App - Login Verification",
+                `
+                    <div style="margin:0;padding:40px 15px;background-color:#f4f6fb;font-family:Arial,Helvetica,sans-serif;">
+                        <div style="max-width:420px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;">
+                            <div style="background-color:#1e2b5b;padding:30px 20px;text-align:center;">
+                                <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:bold;">
+                                    Social Media App
+                                </h1>
+                                <p style="margin:8px 0 0;color:#bfdbfe;font-size:11px;letter-spacing:2px;">
+                                    ACCOUNT SECURITY
+                                </p>
+                            </div>
 
-    //     await cacheProvider.set(`${this.sendOtpKey}VERIFY_ACCOUNT:${email}`, code, OTP_EXPIRATION);
-    //     await this.mailProvider.send(email, "Social Media App - New OTP", `<h1>Your new verification code is ${code}</h1><p>This code expires in 3 minutes.</p>`);
+                            <div style="padding:35px 25px;text-align:center;">
+                                <h2 style="margin:0 0 15px;color:#172554;font-size:20px;">
+                                    Verify Your Login
+                                </h2>
+                                <p style="margin:0 0 30px;color:#64748b;font-size:13px;line-height:1.7;">
+                                    Use the verification code below to securely complete your login.
+                                </p>
 
-    //     return { message: "OTP sent successfully" };
-    // };
+                                <div style="padding:25px 15px;background-color:#f1f5f9;border:1px solid #e2e8f0;border-radius:12px;">
+                                    <p style="margin:0 0 15px;color:#64748b;font-size:10px;font-weight:bold;letter-spacing:2px;">
+                                        YOUR LOGIN VERIFICATION CODE
+                                    </p>
+                                    <h1 style="margin:0;color:#172554;font-size:32px;letter-spacing:10px;font-weight:bold;">
+                                        ${otp}
+                                    </h1>
+                                </div>
+
+                                <p style="margin:20px 0 0;color:#2563eb;font-size:12px;font-weight:bold;">
+                                    This code expires in 5 minutes.
+                                </p>
+                            </div>
+
+                            <div style="padding:20px;background-color:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
+                                <p style="margin:0;color:#94a3b8;font-size:10px;">
+                                    &copy; 2026 Social Media App
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                `
+            );
+        } catch {
+            await cacheProvider.del(key).catch(() => 0);
+            throw new AppError("Unable to send login verification code", 503);
+        }
+
+        return { challengeId, expiresIn: LOGIN_CHALLENGE_EXPIRATION };
+    };
+
+    verifyLoginOtp = async (verifyDto: VerifyLoginOtpDto) => {
+        const key = `${this.loginChallengeKey}${verifyDto.challengeId}`;
+        let rawChallenge = await cacheProvider.get(key);
+
+        while (rawChallenge) {
+            let value: unknown;
+
+            try {
+                value = JSON.parse(rawChallenge);
+            } catch {
+                throw new AppError("Invalid or expired login challenge", 401);
+            }
+
+            const parsedChallenge = loginChallengeStateSchema.safeParse(value);
+            if (!parsedChallenge.success) {
+                throw new AppError("Invalid or expired login challenge", 401);
+            }
+
+            const challenge = parsedChallenge.data;
+            const ttl = await cacheProvider.ttl(key);
+
+            if (ttl <= 0) {
+                throw new AppError("Invalid or expired login challenge", 401);
+            }
+
+            if (challenge.attempts >= MAX_LOGIN_CHALLENGE_ATTEMPTS) {
+                await cacheProvider.del(key);
+                throw new AppError("Maximum verification attempts reached", 429);
+            }
+
+            if (challenge.otp !== verifyDto.otp) {
+                const attempts = challenge.attempts + 1;
+                const updated = await cacheProvider.rotate(
+                    key,
+                    rawChallenge,
+                    JSON.stringify({ ...challenge, attempts }),
+                    ttl
+                );
+
+                if (updated) {
+                    if (attempts >= MAX_LOGIN_CHALLENGE_ATTEMPTS) {
+                        await cacheProvider.del(key);
+                        throw new AppError("Maximum verification attempts reached", 429);
+                    }
+
+                    throw new AppError("Invalid verification code", 401);
+                }
+            } else {
+                const consumed = await cacheProvider.rotate(
+                    key,
+                    rawChallenge,
+                    "consumed",
+                    ttl
+                );
+
+                if (consumed) {
+                    const user = await this.userRepository.findByEmail(challenge.email);
+
+                    if (
+                        !user ||
+                        user.isDeleted ||
+                        !user.isVerified ||
+                        user._id.toString() !== challenge.userId
+                    ) {
+                        throw new AppError("Unable to authenticate", 401);
+                    }
+
+                    if (challenge.fcmToken && !user.FCMTokens?.includes(challenge.fcmToken)) {
+                        await this.userRepository.update(
+                            { _id: user._id },
+                            { FCMTokens: [...(user.FCMTokens ?? []), challenge.fcmToken] },
+                            { new: true }
+                        );
+                    }
+
+                    if (challenge.fcmToken) {
+                        await this.firebaseProvider.send(
+                            challenge.fcmToken,
+                            "social-app",
+                            "welcome back"
+                        );
+                    }
+
+                    const tokens = await this.generateTokens({
+                        id: user._id.toString(),
+                        email: user.email,
+                        userName: user.userName
+                    });
+
+                    return {
+                        user: {
+                            id: user._id.toString(),
+                            userName: user.userName,
+                            email: user.email,
+                            provider: user.provider,
+                            isVerified: user.isVerified
+                        },
+                        ...tokens
+                    };
+                }
+            }
+
+            const latestChallenge = await cacheProvider.get(key);
+            if (!latestChallenge) {
+                throw new AppError("Invalid or expired login challenge", 401);
+            }
+            if (latestChallenge === rawChallenge) {
+                throw new AppError("Unable to verify login challenge", 409);
+            }
+
+            rawChallenge = latestChallenge;
+        }
+
+        throw new AppError("Invalid or expired login challenge", 401);
+    };
 
     sendOtp = async (sendOtpDto: SendOtpDto) => {
         const email = sendOtpDto.email.trim().toLowerCase();
@@ -188,31 +331,45 @@ export class AuthService {
 
         const html = `
             <div style="margin:0;padding:40px 15px;background-color:#f4f6fb;font-family:Arial,Helvetica,sans-serif;">
-                <div style="max-width:480px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.06);">
+                <div style="max-width:420px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;">
 
-                    <!-- Header -->
-                    <div style="background-color:#172554;padding:30px 20px;text-align:center;">
-                        <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:bold;">Social Media App</h1>
-                        <p style="margin:8px 0 0;color:#bfdbfe;font-size:11px;letter-spacing:2px;">ACCOUNT SECURITY</p>
+                    <div style="background-color:#1e2b5b;padding:30px 20px;text-align:center;">
+                        <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:bold;">
+                            Social Media App
+                        </h1>
+                        <p style="margin:8px 0 0;color:#bfdbfe;font-size:11px;letter-spacing:2px;">
+                            ACCOUNT SECURITY
+                        </p>
                     </div>
 
-                    <!-- Content -->
                     <div style="padding:35px 25px;text-align:center;">
-                        <h2 style="margin:0 0 15px;color:#172554;font-size:23px;">Verify Your Account</h2>
-                        <p style="margin:0 0 30px;color:#64748b;font-size:14px;line-height:1.7;">Welcome! Use the verification code below to complete your account registration.</p>
+                        <h2 style="margin:0 0 15px;color:#172554;font-size:20px;">
+                            Verify Your Account
+                        </h2>
 
-                        <!-- OTP Box -->
+                        <p style="margin:0 0 30px;color:#64748b;font-size:13px;line-height:1.7;">
+                            Welcome! Use the verification code below to complete your account registration.
+                        </p>
+
                         <div style="padding:25px 15px;background-color:#f1f5f9;border:1px solid #e2e8f0;border-radius:12px;">
-                            <p style="margin:0 0 15px;color:#64748b;font-size:11px;font-weight:bold;letter-spacing:2px;">YOUR VERIFICATION CODE</p>
-                            <h1 style="margin:0;color:#172554;font-size:36px;letter-spacing:10px;font-weight:bold;">${code}</h1>
+                            <p style="margin:0 0 15px;color:#64748b;font-size:10px;font-weight:bold;letter-spacing:2px;">
+                                YOUR VERIFICATION CODE
+                            </p>
+
+                            <h1 style="margin:0;color:#172554;font-size:32px;letter-spacing:10px;font-weight:bold;">
+                                ${code}
+                            </h1>
                         </div>
 
-                        <p style="margin:20px 0 0;color:#2563eb;font-size:13px;font-weight:bold;">This code expires in 3 minutes.</p>
+                        <p style="margin:20px 0 0;color:#2563eb;font-size:12px;font-weight:bold;">
+                            This code expires in 3 minutes.
+                        </p>
                     </div>
 
-                    <!-- Footer -->
                     <div style="padding:20px;background-color:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
-                        <p style="margin:0;color:#94a3b8;font-size:11px;">&copy; 2026 Social Media App</p>
+                        <p style="margin:0;color:#94a3b8;font-size:10px;">
+                            &copy; 2026 Social Media App
+                        </p>
                     </div>
 
                 </div>
@@ -251,9 +408,9 @@ export class AuthService {
         let user = await this.userRepository.findByEmail(email);
 
         if (user) {
-            if (user.isDeleted) throw new AppError("User is not authorized", 403);
+            if (user.isDeleted) throw new AppError("Unable to authenticate", 401);
             if (user.provider !== UserProvider.GOOGLE) {
-                throw new AppError("An account with this email already exists using a different login method", 409);
+                throw new AppError("Unable to authenticate", 401);
             }
         } else {
             user = await this.userRepository.create({
@@ -265,22 +422,10 @@ export class AuthService {
             });
         }
 
-        const tokens = await this.generateTokens({
+        return this.createLoginChallenge({
             id: user._id.toString(),
-            email: user.email,
-            userName: user.userName
+            email: user.email
         });
-
-        return {
-            user: {
-                id: user._id.toString(),
-                userName: user.userName,
-                email: user.email,
-                provider: user.provider,
-                isVerified: user.isVerified
-            },
-            ...tokens
-        };
     };
 
     refreshToken = async (token: string): Promise<{ accessToken: string; refreshToken: string }> => {

@@ -69,6 +69,6 @@ export function setCookies(
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",
         maxAge: toMs({ time: 7, unit: "days" }),
-        path: "/api/auth/refresh-token"
+        path: "/api/auth"
     });
 }

@@ -27,15 +27,12 @@ export class AuthController {
 
     login = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { user, accessToken, refreshToken } =
-                await this.authService.login(req.body);
-
-            setCookies(res, accessToken, refreshToken);
+            const challenge = await this.authService.login(req.body);
 
             res.status(200).json({
-                message: "Login successful",
+                message: "Login verification code sent",
                 success: true,
-                data: user,
+                data: challenge,
             });
         } catch (error) {
             next(error);
@@ -44,13 +41,27 @@ export class AuthController {
 
     loginWithGoogle = async (req: Request, res: Response, next: NextFunction) => {
         try {
+            const challenge = await this.authService.loginWithGoogle(req.body.idToken);
+
+            res.status(200).json({
+                message: "Login verification code sent",
+                success: true,
+                data: challenge,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    verifyLoginOtp = async (req: Request, res: Response, next: NextFunction) => {
+        try {
             const { user, accessToken, refreshToken } =
-                await this.authService.loginWithGoogle(req.body.idToken);
+                await this.authService.verifyLoginOtp(req.body);
 
             setCookies(res, accessToken, refreshToken);
 
             res.status(200).json({
-                message: "Google login successful",
+                message: "Login successful",
                 success: true,
                 data: user,
             });
@@ -156,7 +167,7 @@ export class AuthController {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
                 sameSite: "strict",
-                path: "/api/auth/refresh-token",
+                path: "/api/auth",
             });
 
             res.status(200).json({

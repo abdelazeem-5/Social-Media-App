@@ -14,6 +14,11 @@ export interface LoginDto {
     fcmToken?: string;
 }
 
+export interface VerifyLoginOtpDto {
+    challengeId: string;
+    otp: string;
+}
+
 export interface SendOtpDto {
     email: string;
 }

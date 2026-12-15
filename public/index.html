@@ -1,128 +1,48 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Socket.IO Authentication Test</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat App - Login</title>
+  <link rel="stylesheet" href="./css/style.css" />
 </head>
-<body>
-    <h1>Socket.IO Authentication Test</h1>
+<body class="login-page">
+  <form id="loginForm" class="card">
+    <div class="brand-icon" aria-hidden="true">💬</div>
+    <h1>Chat App</h1>
+    <p class="muted">Sign in to start chatting</p>
 
-    <form id="login-form">
-        <label>
-            Email
-            <input
-                id="email"
-                name="email"
-                type="email"
-                autocomplete="username"
-                required
-            >
-        </label>
-        <br>
+    <label id="emailLabel" for="email">Email</label>
+    <input id="email" name="email" type="email" placeholder="ahmed@example.com" autocomplete="username" required />
 
-        <label>
-            Password
-            <input
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-            >
-        </label>
-        <br>
+    <label id="passwordLabel" for="password">Password</label>
+    <input id="password" name="password" type="password" placeholder="123456" autocomplete="current-password" required />
 
-        <button id="login-button" type="submit">Login</button>
-    </form>
+    <label id="otpLabel" for="otp" hidden>Email verification code</label>
+    <input
+      id="otp"
+      name="otp"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      pattern="[0-9]{6}"
+      maxlength="6"
+      placeholder="6-digit code"
+      required
+      disabled
+      hidden
+    />
 
-    <p id="login-status">Not logged in.</p>
-    <p id="socket-status">Socket: waiting for login.</p>
+    <p id="error" class="error"></p>
+    <button type="submit" id="loginBtn">Login</button>
 
-    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <div class="hint">
+      <strong>Demo Users</strong>
+      <p>ahmed, omar, sara, mona (@example.com)</p>
+      <p>Password: <b>123456</b></p>
+    </div>
+  </form>
 
-    <script>
-        const backendUrl = "http://localhost:3000";
-
-        const loginStatus = document.getElementById("login-status");
-        const socketStatus = document.getElementById("socket-status");
-        const loginForm = document.getElementById("login-form");
-        const loginButton = document.getElementById("login-button");
-
-        const socket = io(backendUrl, {
-            autoConnect: false,
-            withCredentials: true
-        });
-
-        socket.on("connect", () => {
-            socketStatus.textContent =
-                `Connected. Socket ID: ${socket.id}`;
-
-            console.log("Connected:", socket.id);
-        });
-
-        socket.on("connect_error", (error) => {
-            socketStatus.textContent =
-                `Connection failed: ${error.message}`;
-
-            console.error("Connection error:", error);
-        });
-
-        socket.on("disconnect", (reason) => {
-            socketStatus.textContent = `Disconnected: ${reason}`;
-            console.log("Disconnected:", reason);
-        });
-
-        loginForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
-
-            loginButton.disabled = true;
-            loginStatus.textContent = "Logging in...";
-
-            const email = document.getElementById("email").value.trim();
-            const password = document.getElementById("password").value;
-
-            try {
-                const response = await fetch(
-                    `${backendUrl}/api/auth/login`,
-                    {
-                        method: "POST",
-                        credentials: "include",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify({ email, password })
-                    }
-                );
-
-                const result = await response.json();
-
-                if (!response.ok || result.success !== true) {
-                    loginStatus.textContent =
-                        result.message || `Login failed (${response.status}).`;
-
-                    return;
-                }
-
-                loginStatus.textContent =
-                    result.message || "Login successful.";
-
-                socketStatus.textContent =
-                    "Login successful. Connecting to Socket.IO...";
-
-                socket.connect();
-
-            } catch (error) {
-                loginStatus.textContent =
-                    error instanceof Error
-                        ? `Login request failed: ${error.message}`
-                        : "Login request failed.";
-
-            } finally {
-                loginButton.disabled = false;
-            }
-        });
-    </script>
+  <script src="./js/login.js"></script>
 </body>
 </html>

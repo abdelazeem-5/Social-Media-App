@@ -16,7 +16,8 @@ export class UserRepository extends AbstractRepository<IUser> {
     }
 
     async findUserById(userId: string) {
-    return UserModel.findById(userId).select("-password -isDeleted");
+        return UserModel.findOne({ _id: userId, isDeleted: { $ne: true } })
+            .select("-password -isDeleted -FCMTokens");
     }
 }
 

@@ -4,15 +4,19 @@ export const TOKENS = {
     UserRepository: Symbol("UserRepository"),
     PostRepository: Symbol("PostRepository"),
     CommentRepository: Symbol("CommentRepository"),
+    AuthRepository: Symbol("AuthRepository"),
     BlockedListRepository: Symbol("BlockedList"),
     FriendListRepository: Symbol("FriendList"),
     FriendRequestRepository: Symbol("FriendRequest"),
+    GroupRepository: Symbol("GroupRepository"),
+    MessageRepository: Symbol("MessageRepository"),
 
     // Services
     AuthService: Symbol("AuthService"),
     UserService: Symbol("UserService"),
     PostService: Symbol("PostService"),
     CommentService: Symbol("CommentService"),
+    MessageService: Symbol("MessageService"),
 
 
 
@@ -21,6 +25,7 @@ export const TOKENS = {
     UserController: Symbol("UserController"),
     PostController: Symbol("PostController"),
     CommentController: Symbol("CommentController"),
+    MessageController: Symbol("MessageController"),
 
 
     // Providers
