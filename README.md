@@ -79,46 +79,6 @@ Shared infrastructure is maintained separately in `src/lib/`.
 - Centralized error handling and request validation.
 - Dependency injection using TSyringe.
 
-## 📁 Project Structure
-
-```text
-Social-Media-App/
-├── public/
-│   ├── index.html
-│   ├── chat.html
-│   ├── css/
-│   └── js/
-│
-└── src/
-    ├── app.ts
-    ├── route.ts
-    ├── server.ts
-    ├── app/
-    │   ├── auth/
-    │   ├── user/
-    │   ├── post/
-    │   ├── comment/
-    │   └── message/
-    ├── graphql/
-    │   ├── context.ts
-    │   └── graphql.ts
-    └── lib/
-        ├── auth/
-        ├── cache/
-        ├── cloud/
-        ├── config/
-        ├── db/
-        ├── di/
-        ├── enum/
-        ├── error/
-        ├── idempotency/
-        ├── interface/
-        ├── media/
-        ├── notification/
-        ├── socket-io/
-        └── validation/
-```
-
 ## 🚀 Getting Started
 
 ### Prerequisites
