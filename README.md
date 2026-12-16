@@ -1,4 +1,7 @@
-# 🌐 Social Media App
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F172A,50:312E81,100:06B6D4&height=180&section=header&text=Social%20Media%20App&fontSize=50&fontColor=FFFFFF&fontAlignY=45&animation=fadeIn" width="100%" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&pause=1500&color=06B6D4&center=true&vCenter=true&width=700&lines=Scalable+Backend+for+Social+Networking;Node.js+%7C+TypeScript+%7C+GraphQL;Real-Time+%7C+Secure+%7C+Modular" alt="Typing SVG" />
+</div>
 
 A feature-based social networking backend built with Node.js, TypeScript, and modern backend technologies.
 
