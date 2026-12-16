@@ -56,13 +56,17 @@ export class PostController {
 
     async getPostById(req: Request, res: Response, next: NextFunction) {
         try {
+            if (!req.user) {
+                throw new AppError("Unauthorized", 401);
+            }
+
             const id = req.params.id;
 
             if (typeof id !== "string") {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const post = await this.postService.getPostById(id);
+            const post = await this.postService.getPostById(id, req.user.sub);
 
             res.status(200).json({
                 success: true,

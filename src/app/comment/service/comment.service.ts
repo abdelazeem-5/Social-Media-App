@@ -4,13 +4,15 @@ import { inject, injectable } from "tsyringe";
 import { TOKENS } from "../../../lib/di/tokens";
 import { CommentRepository } from "../repository/comment.repositoy";
 import { PostRepository } from "../../post/repository/post.repository";
+import { UserService } from "../../user/service/user.service";
 
 @injectable()
 export class CommentService {
     constructor(@inject(TOKENS.CommentRepository) private readonly commentRepository: CommentRepository,
-    @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository) {}
+    @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository,
+    @inject(TOKENS.UserService) private readonly userService: UserService) {}
 
-    async createComment(content: string, postId: string, authorId: string) {
+    async createComment(content: unknown, postId: string, authorId: string) {
         if (!Types.ObjectId.isValid(postId)) {
             throw new AppError("Invalid post ID", 400);
         }
@@ -19,7 +21,7 @@ export class CommentService {
             throw new AppError("Invalid author ID", 400);
         }
 
-        if (!content || !content.trim()) {
+        if (typeof content !== "string" || !content.trim()) {
             throw new AppError("Comment content is required", 400);
         }
 
@@ -44,9 +46,13 @@ export class CommentService {
         return comment;
     }
 
-    async getPostComments(postId: string) {
+    async getPostComments(postId: string, requesterId: string) {
         if (!Types.ObjectId.isValid(postId)) {
             throw new AppError("Invalid post ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(requesterId)) {
+            throw new AppError("Invalid user ID", 400);
         }
 
         const post = await this.postRepository.findPostById(postId);
@@ -55,12 +61,18 @@ export class CommentService {
             throw new AppError("Post not found", 404);
         }
 
+        await this.userService.getProfileById(requesterId, post.userId.toString());
+
         return this.commentRepository.findPostComments(postId);
     }
 
-    async getCommentById(commentId: string) {
+    async getCommentById(commentId: string, requesterId: string) {
         if (!Types.ObjectId.isValid(commentId)) {
             throw new AppError("Invalid comment ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(requesterId)) {
+            throw new AppError("Invalid user ID", 400);
         }
 
         const comment = await this.commentRepository.findCommentById(commentId);
@@ -69,10 +81,15 @@ export class CommentService {
             throw new AppError("Comment not found", 404);
         }
 
+        const post = await this.postRepository.findPostById(comment.post.toString());
+        if (post) {
+            await this.userService.getProfileById(requesterId, post.userId.toString());
+        }
+
         return comment;
     }
 
-    async updateComment(commentId: string, authorId: string, content: string) {
+    async updateComment(commentId: string, authorId: string, content: unknown) {
         if (!Types.ObjectId.isValid(commentId)) {
             throw new AppError("Invalid comment ID", 400);
         }
@@ -81,7 +98,7 @@ export class CommentService {
             throw new AppError("Invalid author ID", 400);
         }
 
-        if (!content || !content.trim()) {
+        if (typeof content !== "string" || !content.trim()) {
             throw new AppError("Comment content is required", 400);
         }
 

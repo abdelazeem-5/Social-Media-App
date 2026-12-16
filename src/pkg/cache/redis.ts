@@ -52,6 +52,67 @@ export class RedisCacheProvider implements ICacheProvider {
         return this.client.del(key);
     }
 
+    async delIfValue(key: string, expectedValue: string): Promise<boolean> {
+        const script = `
+            local current = redis.call("GET", KEYS[1])
+
+            if current == ARGV[1] then
+                return redis.call("DEL", KEYS[1])
+            end
+
+            return 0
+        `;
+
+        const result = await this.client.eval(script, 1, key, expectedValue);
+        return result === 1;
+    }
+
+    async decrementCounter(
+        key: string,
+        initialValue: number,
+        ttlSeconds: number
+    ): Promise<number> {
+        const script = `
+            local current = redis.call("GET", KEYS[1])
+            local initial = tonumber(ARGV[1])
+            local ttl = tonumber(ARGV[2])
+
+            if not current then
+                local remaining = initial - 1
+                redis.call("SET", KEYS[1], remaining, "EX", ttl)
+                return remaining
+            end
+
+            local count = tonumber(current)
+            if not count then
+                return redis.error_reply("Counter value is not numeric")
+            end
+
+            if count <= 0 then
+                return 0
+            end
+
+            local remaining = count - 1
+            local remainingTtl = redis.call("PTTL", KEYS[1])
+            if remainingTtl <= 0 then
+                remainingTtl = ttl * 1000
+            end
+
+            redis.call("SET", KEYS[1], remaining, "PX", remainingTtl)
+            return remaining
+        `;
+
+        const result = await this.client.eval(
+            script,
+            1,
+            key,
+            initialValue,
+            ttlSeconds
+        );
+
+        return Number(result);
+    }
+
     async ttl(key: string): Promise<number> {
         return this.client.ttl(key);
     }

@@ -13,7 +13,7 @@ const PostSchema = new Schema<IPost> (
       required: true,
       trim: true,
       minlength: 1,
-      maxlength: 300,
+      maxlength: 200,
     },
     commentsCount: { type: Number, default: 0 },
     reactionsCount: { type: Number, default: 0 },

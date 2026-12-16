@@ -8,4 +8,8 @@ export class MessageRepository extends AbstractRepository<IMessage> {
     constructor() {
         super(Message);
     }
+
+    async createMessage(data: IMessage) {
+        return this.create(data);
+    }
 }

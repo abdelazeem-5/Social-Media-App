@@ -5,7 +5,9 @@ const state = {
     groups: [],
     active: null,
     unread: {},
+    expandedGroups: new Set(),
 };
+const renderedMessageIds = new Set();
 
 const keyOf = (type, id) => `${type}:${id}`;
 const $ = (id) => document.getElementById(id);
@@ -19,6 +21,9 @@ const chatTitle = $("chatTitle");
 const meName = $("meName");
 const logoutButton = $("logoutBtn");
 const connStatus = $("connStatus");
+const chatMain = $("chatMain");
+const meAvatar = $("meAvatar");
+const chatAvatar = $("chatAvatar");
 
 let me = null;
 let socket = null;
@@ -44,6 +49,19 @@ function showPageMessage(message, isError = false) {
 function setStatus(online) {
     connStatus.textContent = online ? "online" : "offline";
     connStatus.className = `status ${online ? "online" : "offline"}`;
+}
+
+function setAvatar(el, name) {
+    if (!el) return;
+    const clean = (name || "").trim();
+    el.textContent = clean ? clean.charAt(0).toUpperCase() : "";
+}
+
+function setChatMode(type) {
+    if (!chatMain) return;
+    chatMain.classList.remove("friend-chat", "group-chat");
+    if (type === "private") chatMain.classList.add("friend-chat");
+    if (type === "group") chatMain.classList.add("group-chat");
 }
 
 async function readJson(response) {
@@ -160,7 +178,15 @@ function normalizeGroup(group) {
     return {
         id,
         name: group.name,
-        membersCount: Array.isArray(group.users) ? group.users.length : 0,
+        members: Array.isArray(group.users)
+            ? group.users
+                .map((member) => {
+                    const memberId = member?._id ?? member?.id;
+                    if (typeof memberId !== "string" || typeof member?.userName !== "string") return null;
+                    return { id: memberId, userName: member.userName };
+                })
+                .filter(Boolean)
+            : [],
     };
 }
 
@@ -180,17 +206,71 @@ function renderLists() {
     groupsList.innerHTML = "";
     state.groups.forEach((group) => {
         const li = document.createElement("li");
-        li.className = state.active?.type === "group" && state.active.id === group.id ? "active" : "";
-        li.innerHTML = '<span class="group-icon">#</span><span class="name"></span><span class="badge"></span>';
-        li.querySelector(".name").textContent = `${group.name} (${group.membersCount})`;
-        li.querySelector(".badge").textContent = state.unread[keyOf("group", group.id)] || "";
-        li.onclick = () => openChat("group", group.id, group.name);
+        const expanded = state.expandedGroups.has(group.id);
+        li.className = `group-entry${state.active?.type === "group" && state.active.id === group.id ? " active" : ""}`;
+
+        const row = document.createElement("div");
+        row.className = "group-row";
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "group-toggle";
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.setAttribute("aria-controls", `group-members-${group.id}`);
+        toggle.setAttribute("aria-label", `${expanded ? "Hide" : "Show"} members of ${group.name}`);
+        const chevron = document.createElement("span");
+        chevron.className = "group-chevron";
+        chevron.setAttribute("aria-hidden", "true");
+        chevron.textContent = "›";
+        toggle.appendChild(chevron);
+        toggle.addEventListener("click", (event) => {
+            event.stopPropagation();
+            if (state.expandedGroups.has(group.id)) {
+                state.expandedGroups.delete(group.id);
+            } else {
+                state.expandedGroups.add(group.id);
+            }
+            renderLists();
+        });
+
+        const icon = document.createElement("span");
+        icon.className = "group-icon";
+        icon.textContent = "#";
+
+        const name = document.createElement("button");
+        name.type = "button";
+        name.className = "group-name-button";
+        name.textContent = `${group.name} (${group.members.length})`;
+        name.addEventListener("click", () => openChat("group", group.id, group.name));
+
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = state.unread[keyOf("group", group.id)] || "";
+
+        row.append(toggle, icon, name, badge);
+
+        const membersList = document.createElement("ul");
+        membersList.id = `group-members-${group.id}`;
+        membersList.className = "group-members";
+        membersList.hidden = !expanded;
+        membersList.setAttribute("aria-label", `Members of ${group.name}`);
+        group.members.forEach((member) => {
+            const memberItem = document.createElement("li");
+            memberItem.textContent = member.userName;
+            membersList.appendChild(memberItem);
+        });
+
+        li.append(row, membersList);
         groupsList.appendChild(li);
     });
 }
 
 function appendMessage(message) {
     if (!me || !message?.from) return;
+
+    const messageId = message._id ?? message.id;
+    if (messageId && renderedMessageIds.has(messageId)) return;
+    if (messageId) renderedMessageIds.add(messageId);
 
     const div = document.createElement("div");
     const senderId = message.from._id ?? message.from.id;
@@ -214,13 +294,16 @@ function appendMessage(message) {
 }
 
 async function openChat(type, id, name) {
+    stopTyping();
     state.active = { type, id, name };
     state.unread[keyOf(type, id)] = 0;
     chatTitle.textContent = type === "group" ? `# ${name}` : name;
+    setChatMode(type);
     showPageMessage("");
     form.hidden = false;
     renderLists();
     messagesEl.innerHTML = "";
+    renderedMessageIds.clear();
 
     try {
         const response = await api(`/api/message/${type}/${id}`);
@@ -280,14 +363,13 @@ function initializeSocket() {
     socket.on("disconnect", () => setStatus(false));
     socket.on("connect_error", () => {
         setStatus(false);
-        // A Socket.IO failure must not interrupt REST authentication or loading.
     });
 
     socket.on("private:message", (message) => handleIncoming("private", message));
     socket.on("group:message", (message) => handleIncoming("group", message));
     socket.on("presence:online", ({ userId }) => setFriendOnline(userId, true));
     socket.on("presence:offline", ({ userId }) => setFriendOnline(userId, false));
-    socket.on("typing", ({ from, groupId }) => {
+    socket.on("typing", ({ from, groupId, isTyping }) => {
         const active = state.active;
         const fromId = from?._id ?? from?.id;
         const relevant = groupId
@@ -295,8 +377,13 @@ function initializeSocket() {
             : active?.type === "private" && active.id === fromId;
         if (!relevant) return;
 
-        showPageMessage(`${from?.name ?? from?.userName ?? "Someone"} is typing...`);
         clearTimeout(typingTimer);
+        if (isTyping === false) {
+            showPageMessage("");
+            return;
+        }
+
+        showPageMessage(`${from?.name ?? from?.userName ?? "Someone"} is typing...`);
         typingTimer = setTimeout(() => showPageMessage(""), 1500);
     });
 }
@@ -308,6 +395,7 @@ async function loadChatData() {
     const profileResponse = await api("/api/user/profile");
     me = normalizeProfile(profileResponse?.data);
     meName.textContent = me.userName;
+    setAvatar(meAvatar, me.userName);
     chatTitle.textContent = "Select a friend or group";
     showPageMessage("Loading friends and groups...");
 
@@ -347,6 +435,7 @@ async function loadChatData() {
 
 async function logout() {
     if (logoutInProgress) return;
+    stopTyping();
     logoutInProgress = true;
     logoutButton.disabled = true;
     showPageMessage("Signing out...");
@@ -366,6 +455,9 @@ async function logout() {
         state.groups = [];
         state.active = null;
         me = null;
+        setChatMode(null);
+        setAvatar(meAvatar, "");
+        setAvatar(chatAvatar, "");
         window.location.replace("./index.html");
     } catch (error) {
         logoutInProgress = false;
@@ -380,7 +472,7 @@ form.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = input.value.trim();
     if (!text || !state.active) return;
-    if (!socket) {
+    if (!socket?.connected) {
         showPageMessage("Live messaging is unavailable right now.", true);
         return;
     }
@@ -388,20 +480,65 @@ form.addEventListener("submit", (event) => {
     const { type, id } = state.active;
     const eventName = type === "group" ? "group:send" : "private:send";
     const payload = type === "group" ? { groupId: id, text } : { to: id, text };
+    stopTyping();
 
-    socket.emit(eventName, payload, (response) => {
-        if (!response?.ok) showPageMessage(response?.error || "Message could not be sent.", true);
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+
+    socket.timeout(10000).emit(eventName, payload, (timeoutError, response) => {
+        if (submitButton) submitButton.disabled = false;
+
+        if (timeoutError || !response?.ok) {
+            showPageMessage(
+                response?.error || "Message could not be confirmed. Your text is still here.",
+                true
+            );
+            return;
+        }
+
+        if (input.value.trim() === text) input.value = "";
+        showPageMessage("");
     });
-    input.value = "";
 });
 
 let typingTimer;
+let typingStopTimer;
 let lastTyping = 0;
-input.addEventListener("input", () => {
-    if (!socket || !state.active || Date.now() - lastTyping < 800) return;
-    lastTyping = Date.now();
+let isTyping = false;
+
+function getTypingPayload() {
+    if (!state.active) return null;
     const { type, id } = state.active;
-    socket.emit("typing", type === "group" ? { groupId: id } : { to: id });
+    return type === "group" ? { groupId: id } : { to: id };
+}
+
+function stopTyping() {
+    clearTimeout(typingStopTimer);
+
+    if (isTyping && socket?.connected) {
+        const payload = getTypingPayload();
+        if (payload) socket.emit("typing:stop", payload);
+    }
+
+    isTyping = false;
+    lastTyping = 0;
+}
+
+input.addEventListener("input", () => {
+    if (!socket?.connected || !state.active) return;
+
+    const now = Date.now();
+    if (now - lastTyping >= 800) {
+        const payload = getTypingPayload();
+        if (payload) {
+            socket.emit("typing", payload);
+            lastTyping = now;
+            isTyping = true;
+        }
+    }
+
+    clearTimeout(typingStopTimer);
+    typingStopTimer = setTimeout(stopTyping, 1200);
 });
 
 initializeSocket();

@@ -153,8 +153,7 @@ export class AuthController {
     logout = async (req: Request, res: Response, next: NextFunction) => {
         try {
             const refreshToken = req.cookies?.refresh_token;
-
-            await this.authService.logout(refreshToken);
+            const result = await this.authService.logout(refreshToken);
 
             res.clearCookie("access_token", {
                 httpOnly: true,
@@ -169,6 +168,14 @@ export class AuthController {
                 sameSite: "strict",
                 path: "/api/auth",
             });
+
+            if (result === "not-confirmed") {
+                res.status(401).json({
+                    message: "Logout could not be confirmed",
+                    success: false,
+                });
+                return;
+            }
 
             res.status(200).json({
                 message: "Logged out successfully",

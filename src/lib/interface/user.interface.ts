@@ -8,6 +8,7 @@ export interface IUser {
     gender?: Gender;
     isVerified: boolean;
     isDeleted: boolean;
+    isPrivate?: boolean;
     profilePicturePath?: string;
     FCMTokens?: string[];
 }

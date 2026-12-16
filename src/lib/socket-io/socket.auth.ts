@@ -50,12 +50,8 @@ function isAccessTokenPayload(payload: string | JwtPayload): payload is JwtPaylo
     );
 }
 
-export const socketAuth = (
-    socket: AuthenticatedSocket,
-    next: SocketAuthNext
-): void => {
-    void (async () => {
-        const token = getAccessToken(socket.handshake.headers.cookie);
+export const socketAuth = (socket: AuthenticatedSocket , next: SocketAuthNext): void => {
+    void (async () => {const token = getAccessToken(socket.handshake.headers.cookie);
 
         if (!token) {
             next(new Error("Authentication required"));

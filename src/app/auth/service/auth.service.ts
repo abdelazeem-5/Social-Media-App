@@ -34,6 +34,21 @@ export class AuthService {
         @inject(TOKENS.MailjetProvider)private readonly mailProvider: INotificationProvider,
         @inject(TOKENS.FirebaseProvider)private readonly firebaseProvider: FirebaseProvider) {}
 
+    private sendVerificationOtp = async (
+        email: string,
+        key: string,
+        code: string,
+        subject: string,
+        html: string
+    ): Promise<void> => {
+        try {
+            await this.mailProvider.send(email, subject, html);
+        } catch (error) {
+            await cacheProvider.delIfValue(key, code);
+            throw error;
+        }
+    };
+
     register = async (registerDto: RegisterDto) => {
         const email = registerDto.email.trim().toLowerCase();
         const userExist = await this.userRepository.findByEmail(email);
@@ -51,9 +66,16 @@ export class AuthService {
         });
 
         const code = generateOTP();
+        const key = `${this.sendOtpKey}VERIFY_ACCOUNT:${email}`;
 
-        await cacheProvider.set(`${this.sendOtpKey}VERIFY_ACCOUNT:${email}`, code, OTP_EXPIRATION);
-        await this.mailProvider.send(email, "Social Media App - Verify Account", `<h1>Your verification code is ${code}</h1><p>This code expires in 3 minutes.</p>`);
+        await cacheProvider.set(key, code, OTP_EXPIRATION);
+        await this.sendVerificationOtp(
+            email,
+            key,
+            code,
+            "Social Media App - Verify Account",
+            `<h1>Your verification code is ${code}</h1><p>This code expires in 3 minutes.</p>`
+        );
 
         return {
             id: createdUser._id.toString(),
@@ -70,13 +92,16 @@ export class AuthService {
         if (!user || user.isDeleted) throw new AppError("User does not exist", 404);
         if (user.isVerified) throw new AppError("Account already verified", 409);
 
-        const cacheCode = await cacheProvider.get(`${this.sendOtpKey}VERIFY_ACCOUNT:${email}`);
+        const key = `${this.sendOtpKey}VERIFY_ACCOUNT:${email}`;
+        const cacheCode = await cacheProvider.get(key);
 
         if (!cacheCode) throw new AppError("OTP expired", 400);
         if (cacheCode !== verifyAccountDto.otp) throw new AppError("Invalid OTP", 400);
 
+        const consumed = await cacheProvider.delIfValue(key, verifyAccountDto.otp);
+        if (!consumed) throw new AppError("OTP expired", 400);
+
         await this.userRepository.update({ email }, { isVerified: true });
-        await cacheProvider.del(`${this.sendOtpKey}VERIFY_ACCOUNT:${email}`);
 
         return { message: "Account verified successfully" };
     };
@@ -93,12 +118,11 @@ export class AuthService {
         const user = await this.userRepository.findByEmail(email);
 
         if (!user || user.isDeleted || !user.password || !user.isVerified) {
-            const attempts = Number(cachedAttempt ?? MAX_LOGIN_ATTEMPTS);
-            const ttlRemaining = await cacheProvider.ttl(attemptsKey);
-            const ttl = ttlRemaining > 0 ? ttlRemaining : LOGIN_ATTEMPTS_EXPIRATION;
-            const remainingAttempts = Math.max(0, attempts - 1);
-
-            await cacheProvider.set(attemptsKey, String(remainingAttempts), ttl);
+            const remainingAttempts = await cacheProvider.decrementCounter(
+                attemptsKey,
+                MAX_LOGIN_ATTEMPTS,
+                LOGIN_ATTEMPTS_EXPIRATION
+            );
 
             if (remainingAttempts === 0) {
                 throw new AppError("Maximum login attempts reached", 429);
@@ -110,12 +134,11 @@ export class AuthService {
         const isMatch = await comparePassword(loginDto.password, user.password);
 
         if (!isMatch) {
-            const attempts = Number(cachedAttempt ?? MAX_LOGIN_ATTEMPTS);
-            const ttlRemaining = await cacheProvider.ttl(attemptsKey);
-            const ttl = ttlRemaining > 0 ? ttlRemaining : LOGIN_ATTEMPTS_EXPIRATION;
-            const remainingAttempts = Math.max(0, attempts - 1);
-
-            await cacheProvider.set(attemptsKey, String(remainingAttempts), ttl);
+            const remainingAttempts = await cacheProvider.decrementCounter(
+                attemptsKey,
+                MAX_LOGIN_ATTEMPTS,
+                LOGIN_ATTEMPTS_EXPIRATION
+            );
 
             if (remainingAttempts === 0) {
                 throw new AppError("Maximum login attempts reached", 429);
@@ -376,8 +399,9 @@ export class AuthService {
             </div>
         `;
 
-        await cacheProvider.set(`${this.sendOtpKey}VERIFY_ACCOUNT:${email}`, code, OTP_EXPIRATION);
-        await this.mailProvider.send(email, "Social Media App - New OTP", html);
+        const key = `${this.sendOtpKey}VERIFY_ACCOUNT:${email}`;
+        await cacheProvider.set(key, code, OTP_EXPIRATION);
+        await this.sendVerificationOtp(email, key, code, "Social Media App - New OTP", html);
 
         return { message: "OTP sent successfully" };
     };
@@ -390,9 +414,19 @@ export class AuthService {
         if (user.provider !== UserProvider.LOCAL) throw new AppError("Password reset is not available for this login provider", 400);
 
         const code = generateOTP();
+        const key = `${this.sendOtpKey}RESET_PASSWORD:${email}`;
 
-        await cacheProvider.set(`${this.sendOtpKey}RESET_PASSWORD:${email}`, code, OTP_EXPIRATION);
-        await this.mailProvider.send(email, "Social Media App - Reset Password", `<h1>Your password reset code is ${code}</h1><p>This code expires in 3 minutes.</p>`);
+        await cacheProvider.set(key, code, OTP_EXPIRATION);
+        try {
+            await this.mailProvider.send(
+                email,
+                "Social Media App - Reset Password",
+                `<h1>Your password reset code is ${code}</h1><p>This code expires in 3 minutes.</p>`
+            );
+        } catch (error) {
+            await cacheProvider.delIfValue(key, code);
+            throw error;
+        }
 
         return { message: "Password reset instructions sent successfully" };
     };
@@ -493,26 +527,55 @@ export class AuthService {
         if (!cacheCode) throw new AppError("OTP expired", 400);
         if (cacheCode !== otp) throw new AppError("Invalid OTP", 400);
 
+        const consumed = await cacheProvider.delIfValue(key, otp);
+        if (!consumed) throw new AppError("OTP expired", 400);
+
         const hashedPassword = await hashPassword(newPassword);
 
         await this.userRepository.update({ email }, { password: hashedPassword });
-        await cacheProvider.del(key);
 
         return { message: "Password reset successfully" };
     };
 
-    logout = async (refreshToken?: string): Promise<void> => {
-        if (!refreshToken) return;
+    logout = async (
+        refreshToken?: string
+    ): Promise<"revoked" | "already-revoked" | "not-confirmed"> => {
+        if (!refreshToken) return "not-confirmed";
 
+        let payload: string | jwt.JwtPayload;
         try {
-            const payload = jwt.verify(refreshToken, env.jwt.refreshSecret);
-
-            if (typeof payload !== "string" && typeof payload.sessionId === "string" && payload.tokenType === "refresh") {
-                await cacheProvider.del(`${this.sessionKey}${payload.sessionId}`);
-            }
+            payload = jwt.verify(refreshToken, env.jwt.refreshSecret);
         } catch {
-            return;
+            return "not-confirmed";
         }
+
+        if (
+            typeof payload === "string" ||
+            typeof payload.sub !== "string" ||
+            typeof payload.email !== "string" ||
+            typeof payload.userName !== "string" ||
+            typeof payload.sessionId !== "string" ||
+            !payload.sessionId ||
+            typeof payload.jti !== "string" ||
+            !payload.jti ||
+            payload.tokenType !== "refresh"
+        ) {
+            return "not-confirmed";
+        }
+
+        const sessionKey = `${this.sessionKey}${payload.sessionId}`;
+        const currentJti = await cacheProvider.get(sessionKey);
+
+        if (currentJti === null) return "already-revoked";
+        if (currentJti !== payload.jti) return "not-confirmed";
+
+        const revoked = await cacheProvider.delIfValue(sessionKey, payload.jti);
+        if (revoked) return "revoked";
+
+        // The session may have been revoked concurrently, or its token rotated.
+        // Re-read to distinguish an already-absent session from a stale token.
+        const currentJtiAfterRace = await cacheProvider.get(sessionKey);
+        return currentJtiAfterRace === null ? "already-revoked" : "not-confirmed";
     };
 
     private generateTokens = async (user: {id: string;email: string;userName: string;}) => {

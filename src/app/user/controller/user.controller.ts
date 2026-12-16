@@ -4,6 +4,8 @@ import { inject, injectable } from "tsyringe";
 import { UserService } from "../service/user.service";
 import { TOKENS } from "../../../lib/di/tokens";
 import type { CreateGroupInput } from "../../../lib/validation/group.validation";
+import { validateBody } from "../../../lib/validation/validation";
+import { searchUsersSchema, type UpdateProfileInput } from "../user.validation";
 
 @injectable()
 export class UserController {
@@ -18,6 +20,130 @@ export class UserController {
             const user = await this.userService.getUserProfile(req.user.sub);
 
             res.status(200).json({success: true, message: "Profile retrieved successfully", data: user});
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    updateUserProfile = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const user = await this.userService.updateUserProfile(
+                req.user.sub,
+                req.body as UpdateProfileInput
+            );
+            res.status(200).json({ success: true, message: "Profile updated successfully", data: user });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getProfileById = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const user = await this.userService.getProfileById(req.user.sub, req.params.userId as string);
+            res.status(200).json({ success: true, message: "Profile retrieved successfully", data: user });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    searchUsers = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const { q } = validateBody(searchUsersSchema, req.query);
+            const users = await this.userService.searchUsers(req.user.sub, q);
+            res.status(200).json({ success: true, message: "Users retrieved successfully", data: { users } });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getUserSuggestions = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const users = await this.userService.getUserSuggestions(req.user.sub);
+            res.status(200).json({ success: true, message: "User suggestions retrieved successfully", data: { users } });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    followUser = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const result = await this.userService.followUser(req.user.sub, req.params.userId as string);
+            res.status(201).json({ success: true, ...result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    unfollowUser = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const result = await this.userService.unfollowUser(req.user.sub, req.params.userId as string);
+            res.status(200).json({ success: true, ...result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getFollowers = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const users = await this.userService.getFollowers(req.user.sub, req.params.userId as string);
+            res.status(200).json({ success: true, message: "Followers retrieved successfully", data: { users } });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getFollowing = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const users = await this.userService.getFollowing(req.user.sub, req.params.userId as string);
+            res.status(200).json({ success: true, message: "Following retrieved successfully", data: { users } });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getIncomingFollowRequests = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const requests = await this.userService.getIncomingFollowRequests(req.user.sub);
+            res.status(200).json({ success: true, message: "Incoming follow requests retrieved successfully", data: { requests } });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    acceptFollowRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const result = await this.userService.acceptFollowRequest(req.user.sub, req.params.requestId as string);
+            res.status(200).json({ success: true, ...result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    rejectFollowRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const result = await this.userService.rejectFollowRequest(req.user.sub, req.params.requestId as string);
+            res.status(200).json({ success: true, ...result });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    cancelFollowRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) throw new AppError("Unauthorized", 401);
+            const result = await this.userService.cancelFollowRequest(req.user.sub, req.params.requestId as string);
+            res.status(200).json({ success: true, ...result });
         } catch (error) {
             next(error);
         }
@@ -90,6 +216,39 @@ export class UserController {
             const request = await this.userService.createFriendRequest(req.user.sub, friendId);
 
             res.status(201).json({success: true, message: "Friend request sent successfully", data: request});
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getIncomingFriendRequests = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) {
+                throw new AppError("Unauthorized", 401);
+            }
+
+            const requests = await this.userService.getIncomingFriendRequests(req.user.sub);
+
+            res.status(200).json({
+                success: true,
+                message: "Incoming friend requests retrieved successfully",
+                data: { requests },
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    cancelRequest = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            if (!req.user) {
+                throw new AppError("Unauthorized", 401);
+            }
+
+            const requestId = req.params.requestId as string;
+            const result = await this.userService.cancelRequest(req.user.sub, requestId);
+
+            res.status(200).json({ success: true, ...result });
         } catch (error) {
             next(error);
         }

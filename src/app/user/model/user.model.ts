@@ -58,6 +58,11 @@ const schema = new Schema<IUser>({
         default: false,
     },
 
+    isPrivate: {
+        type: Boolean,
+        default: false,
+    },
+
     profilePicturePath: {
         type: String,
         default: null,

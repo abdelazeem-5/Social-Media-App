@@ -1,9 +1,11 @@
-import { GraphQLError, GraphQLBoolean, GraphQLNonNull, GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
+import { GraphQLError, GraphQLID, GraphQLList, GraphQLNonNull, GraphQLObjectType, GraphQLSchema } from "graphql";
 import { createHandler } from "graphql-http/lib/use/express";
 import { GQLUserType } from "../app/user/graphql/user.type";
 import { GQLUserResolver } from "../app/user/graphql/user.resolver";
-import { addPostResolver, updatePostResolver } from "../app/post/graphql/post.resolver";
-import { GQLPostResponse  } from "../app/post/graphql/post.type";
+import { addPostResolver, getPostsResolver, updatePostResolver } from "../app/post/graphql/post.resolver";
+import { AddPostInput, GQLPostResponse, GQLPostType, UpdatePostInput } from "../app/post/graphql/post.type";
+import { getGroupMessagesResolver, getPrivateMessagesResolver } from "../app/message/graphql/message.resolver";
+import { GQLMessageType } from "../app/message/graphql/message.type";
 import type { GraphQLContext } from "./context";
 import AppError from "../lib/error/error";
 import { logger } from "../pkg/logger/logger";
@@ -52,7 +54,21 @@ const query = new GraphQLObjectType({
         user: {
             type: GQLUserType,
             resolve: GQLUserResolver
-        }
+        },
+        posts: {
+            type: new GraphQLList(GQLPostType),
+            resolve: getPostsResolver,
+        },
+        privateMessages: {
+            type: new GraphQLList(GQLMessageType),
+            args: { friendId: { type: new GraphQLNonNull(GraphQLID) } },
+            resolve: getPrivateMessagesResolver,
+        },
+        groupMessages: {
+            type: new GraphQLList(GQLMessageType),
+            args: { groupId: { type: new GraphQLNonNull(GraphQLID) } },
+            resolve: getGroupMessagesResolver,
+        },
     }
 });
 
@@ -62,18 +78,13 @@ const mutation = new GraphQLObjectType({
         addPost: {
             resolve: addPostResolver,
             args: {
-                content: { type: new GraphQLNonNull(GraphQLString) },
-                allowComments: { type: GraphQLBoolean }
+                input: { type: new GraphQLNonNull(AddPostInput) },
             },
             type: GQLPostResponse
         },
         updatePost: {
             type: GQLPostResponse,
-            args: {
-                postId: { type: new GraphQLNonNull(GraphQLString) },
-                content: { type: GraphQLString },
-                allowedComments: { type: GraphQLBoolean },
-            },
+            args: { input: { type: new GraphQLNonNull(UpdatePostInput) } },
             resolve: updatePostResolver,
         }
     }

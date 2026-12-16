@@ -20,6 +20,7 @@ import { FriendListRepository } from "../../app/user/repository/friend-list.repo
 import { FriendRequestRepository } from "../../app/user/repository/friend-requests.repository";
 import { MessageRepository } from "../../app/message/repository/message.repository";
 import { GroupRepository } from "../../app/user/repository/group.repository";
+import { UserFollowRepository } from "../../app/user/repository/user-follow.repository";
 import { MessageService } from "../../app/message/service/message.service";
 import { MessageController } from "../../app/message/controller/message.controller";
 
@@ -33,6 +34,7 @@ container.registerSingleton(TOKENS.FriendListRepository, FriendListRepository);
 container.registerSingleton(TOKENS.FriendRequestRepository, FriendRequestRepository);
 container.registerSingleton(TOKENS.MessageRepository, MessageRepository);
 container.registerSingleton(TOKENS.GroupRepository, GroupRepository);
+container.registerSingleton(TOKENS.UserFollowRepository, UserFollowRepository);
 
 // Services
 container.registerSingleton(TOKENS.AuthService, AuthService);

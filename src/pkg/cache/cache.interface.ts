@@ -9,6 +9,10 @@ export interface ICacheProvider {
 
     del(key: string): Promise<number>;
 
+    delIfValue(key: string, expectedValue: string): Promise<boolean>;
+
+    decrementCounter(key: string, initialValue: number, ttlSeconds: number): Promise<number>;
+
     ttl(key: string): Promise<number>;
 
     rotate(key: string, currentValue: string, newValue: string, ttl: number): Promise<boolean>;

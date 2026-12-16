@@ -41,13 +41,17 @@ export class CommentController {
 
     async getPostComments(req: Request, res: Response, next: NextFunction) {
         try {
+            if (!req.user) {
+                throw new AppError("Unauthorized", 401);
+            }
+
             const postId = req.params.postId;
 
             if (typeof postId !== "string") {
                 throw new AppError("Invalid post ID", 400);
             }
 
-            const comments = await this.commentService.getPostComments(postId);
+            const comments = await this.commentService.getPostComments(postId, req.user.sub);
 
             res.status(200).json({
                 success: true,
@@ -61,13 +65,17 @@ export class CommentController {
 
     async getCommentById(req: Request, res: Response, next: NextFunction) {
         try {
+            if (!req.user) {
+                throw new AppError("Unauthorized", 401);
+            }
+
             const id = req.params.id;
 
             if (typeof id !== "string") {
                 throw new AppError("Invalid comment ID", 400);
             }
 
-            const comment = await this.commentService.getCommentById(id);
+            const comment = await this.commentService.getCommentById(id, req.user.sub);
 
             res.status(200).json({
                 success: true,

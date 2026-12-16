@@ -4,11 +4,15 @@ import AppError from "../../../lib/error/error";
 import { inject, injectable } from "tsyringe";
 import { TOKENS } from "../../../lib/di/tokens";
 import { createPostSchema } from "../validation/post.validation";
+import { UserService } from "../../user/service/user.service";
 
 
 @injectable()
 export class PostService {
-    constructor(@inject(TOKENS.PostRepository) private readonly postRepository: PostRepository) {}
+    constructor(
+        @inject(TOKENS.PostRepository) private readonly postRepository: PostRepository,
+        @inject(TOKENS.UserService) private readonly userService: UserService
+    ) {}
 
     async createPost(content: string, userId: string, allowedComments = true) {
         const validation = createPostSchema.safeParse({ content, allowedComments });
@@ -38,9 +42,13 @@ export class PostService {
         return this.postRepository.findAllPosts(userId);
     }
 
-    async getPostById(postId: string) {
+    async getPostById(postId: string, requesterId: string) {
         if (!Types.ObjectId.isValid(postId)) {
             throw new AppError("Invalid post ID", 400);
+        }
+
+        if (!Types.ObjectId.isValid(requesterId)) {
+            throw new AppError("Invalid user ID", 400);
         }
 
         const post = await this.postRepository.findPostById(postId);
@@ -48,6 +56,8 @@ export class PostService {
         if (!post) {
             throw new AppError("Post not found", 404);
         }
+
+        await this.userService.getProfileById(requesterId, post.userId.toString());
 
         return post;
     }
